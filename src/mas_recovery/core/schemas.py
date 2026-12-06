@@ -112,7 +112,7 @@ class ExperimentConfig(Record):
     name: str
     backend: Literal["fake", "tritonai"] = "fake"
     task_file: str
-    recovery: Literal["none", "full_restart", "always_verify"] = "none"
+    recovery: Literal["none", "full_restart", "always_verify", "selective_recovery"] = "none"
     fault: FaultSpec | None = None
     max_calls: int = Field(default=12, ge=1, strict=True)
     max_seconds: float = Field(default=120, gt=0, strict=True, allow_inf_nan=False)

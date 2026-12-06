@@ -19,7 +19,7 @@ from mas_recovery.evaluation.oracle import feasible, task_correct, verify_payloa
 from mas_recovery.experiments.exports import export_results, reserve_archive
 from mas_recovery.experiments.meter import BudgetExceeded, Meter
 from mas_recovery.faults.injection import InjectedTimeout
-from mas_recovery.recovery.policy import FullRestart
+from mas_recovery.recovery.policy import FullRestart, SelectiveRecovery
 from mas_recovery.tracking.trace import Trace
 from mas_recovery.workflows.purchase import build_graph
 
@@ -122,6 +122,7 @@ def run_experiment(
         "fault_stage": config.fault.stage if config.fault else None,
         "fault_category": config.fault.category if config.fault else None,
     }
+    retained = {}
     try:
         timed_out = False
         try:
@@ -132,10 +133,10 @@ def run_experiment(
         except InjectedTimeout:
             timed_out = True
             summary["initial_correct"] = False
-            if config.recovery != "full_restart":
+            if config.recovery not in ("full_restart", "selective_recovery"):
                 raise
         if (
-            config.recovery == "full_restart"
+            config.recovery in ("full_restart", "selective_recovery")
             and config.fault is not None
             and any(e["event"] == "fault_injected" for e in trace.events)
         ):
@@ -146,7 +147,8 @@ def run_experiment(
                 if e["event"] == "artifact_created"
             ]
             recovery_start = perf_counter()
-            plan = FullRestart().plan(
+            policy = FullRestart() if config.recovery == "full_restart" else SelectiveRecovery()
+            plan = policy.plan(
                 faulty_id, tuple(artifacts), config.fault.stage if timed_out else None
             )
             trace.emit(
@@ -156,9 +158,15 @@ def run_experiment(
                 disclosure="harness-known location; not automatic detection",
             )
             world.reset()
+            retained = {a.stage: a for a in artifacts if a.id in plan.retained_artifact_ids}
+            summary["retained_artifacts"] = len(retained)
             try:
-                build_graph(task, backend, world, trace, 1, None, config, meter).invoke(
-                    {}, {"configurable": {"thread_id": f"{run_dir.name}:1"}}
+                graph = build_graph(
+                    task, backend, world, trace, 1, None, config, meter,
+                    start_stage=plan.rerun_stages[0],
+                )
+                graph.invoke(
+                    retained, {"configurable": {"thread_id": f"{run_dir.name}:1"}}
                 )
             finally:
                 summary["recovery_seconds"] = perf_counter() - recovery_start
@@ -193,10 +201,11 @@ def run_experiment(
                 task, e["artifact"]["stage"], Payload.model_validate(e["artifact"]["payload"])
             )
         }
+        retained_ids = {a.id for a in retained.values()}
         wasted = [
             e
             for e in calls
-            if (restarting and e["attempt"] == 0)
+            if (restarting and e["attempt"] == 0 and e["artifact_id"] not in retained_ids)
             or e["artifact_id"] in rejected | invalid_ids
             or e["status"] == "failed"
             or summary["status"] in ("failed", "interrupted")

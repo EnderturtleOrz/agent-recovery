@@ -27,6 +27,18 @@ python -m pip install -r requirements.txt -e .
 
 ## Running experiments
 
+Select the recovery strategy for a single run with `--recovery`, for example:
+
+```bash
+mas-recovery run --config configs/incorrect-structured.toml --recovery selective_recovery
+mas-recovery suite --backend fake --methods none full_restart always_verify selective_recovery
+```
+
+Selective recovery retains the unaffected prefix of the fixed linear workflow and reruns
+the faulty stage and its successors. Fault location is supplied by the harness. The simulated
+order ledger is reset; this prototype does not model changed shared state or irreversible actions.
+The suite default remains the original Phase 1 matrix.
+
 Run commands from the repository root with the project environment activated.
 The `tritonai` backend requires a local `.env` file (see [Real-model runs](#real-model-runs));
 `fake` makes no API requests. Single runs check individual conditions; suites produce
