@@ -162,12 +162,17 @@ def run_experiment(
             summary["retained_artifacts"] = len(retained)
             try:
                 graph = build_graph(
-                    task, backend, world, trace, 1, None, config, meter,
+                    task,
+                    backend,
+                    world,
+                    trace,
+                    1,
+                    None,
+                    config,
+                    meter,
                     start_stage=plan.rerun_stages[0],
                 )
-                graph.invoke(
-                    retained, {"configurable": {"thread_id": f"{run_dir.name}:1"}}
-                )
+                graph.invoke(retained, {"configurable": {"thread_id": f"{run_dir.name}:1"}})
             finally:
                 summary["recovery_seconds"] = perf_counter() - recovery_start
         summary.update(status="completed", final_correct=task_correct(task, world))

@@ -41,8 +41,10 @@ def run_suite(
     methods=METHODS,
 ) -> Path:
     methods = tuple(methods)
-    if not methods or len(set(methods)) != len(methods) or any(
-        m not in (*METHODS, "selective_recovery") for m in methods
+    if (
+        not methods
+        or len(set(methods)) != len(methods)
+        or any(m not in (*METHODS, "selective_recovery") for m in methods)
     ):
         raise ValueError("Invalid or duplicate recovery methods")
     if (
