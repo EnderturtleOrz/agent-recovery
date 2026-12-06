@@ -38,7 +38,15 @@ def run_suite(
     max_total_tokens=None,
     max_output_tokens=2048,
     results_root: Path | None = None,
+    methods=METHODS,
 ) -> Path:
+    methods = tuple(methods)
+    if (
+        not methods
+        or len(set(methods)) != len(methods)
+        or any(m not in (*METHODS, "selective_recovery") for m in methods)
+    ):
+        raise ValueError("Invalid or duplicate recovery methods")
     if (
         type(repeats) is not int
         or repeats < 1
@@ -72,12 +80,12 @@ def run_suite(
         "model": model,
         "repeats": repeats,
         "faults": [f.model_dump() for f in FAULTS],
-        "methods": METHODS,
+        "methods": methods,
         "limits": common,
         "runs": 0,
         "planned_runs": len(tasks)
         * repeats
-        * (2 + len(FAULTS) * len(METHODS) + (2 if overhead else 0)),
+        * (2 + len(FAULTS) * len(methods) + (2 if overhead else 0)),
         "status": "running",
         "overhead": overhead,
         "limitations": [
@@ -141,7 +149,7 @@ def run_suite(
                 clean, _ = run(task, replicate, "none", role="clean")
                 run(task, replicate, "always_verify", role="clean_verify")
                 for fault in FAULTS:
-                    for method in METHODS:
+                    for method in methods:
                         run(task, replicate, method, fault, role="fault", reference=clean)
                 if overhead:
                     order = (True, False) if replicate % 2 == 0 else (False, True)

@@ -21,6 +21,8 @@ def main() -> None:
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run")
     run.add_argument("--config", type=Path, required=True)
+    methods = ("none", "full_restart", "always_verify", "selective_recovery")
+    run.add_argument("--recovery", choices=methods)
     run.add_argument("--output", type=Path, default=Path("artifacts"))
     run.add_argument(
         "--backend",
@@ -36,6 +38,7 @@ def main() -> None:
     suite.add_argument("--tasks", type=Path, default=Path("data/tasks/purchase-suite.json"))
     suite.add_argument("--backend", choices=("fake", "tritonai"), default="fake")
     suite.add_argument("--repeats", type=int, default=1)
+    suite.add_argument("--methods", nargs="+", choices=methods, default=methods[:3])
     suite.add_argument("--output", type=Path, default=Path("artifacts"))
     suite.add_argument("--overhead", action="store_true")
     suite.add_argument("--max-calls", type=int, default=12)
@@ -67,6 +70,8 @@ def main() -> None:
         return
     if args.command == "run":
         config, task = load_config(args.config)
+        if args.recovery is not None:
+            config = config.model_copy(update={"recovery": args.recovery})
         if args.backend is not None:
             config = config.model_copy(update={"backend": args.backend})
         backend_name = config.backend
@@ -96,6 +101,7 @@ def main() -> None:
             max_total_tokens=args.max_total_tokens,
             max_output_tokens=args.max_output_tokens,
             results_root=args.results_output,
+            methods=args.methods,
         )
 
     try:

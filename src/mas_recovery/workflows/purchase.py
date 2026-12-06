@@ -71,6 +71,7 @@ def build_graph(
     fault: FaultSpec | None,
     config: ExperimentConfig | None = None,
     meter: Meter | None = None,
+    start_stage: Stage = "researcher",
 ):
     config = config or ExperimentConfig(name="direct", task_file="unused")
     meter = meter or Meter(config, trace)
@@ -172,7 +173,7 @@ def build_graph(
     graph = StateGraph(WorkflowState)
     for stage, parent in (("researcher", None), ("planner", "researcher"), ("executor", "planner")):
         graph.add_node(stage, node(stage, parent))
-    graph.add_edge(START, "researcher")
+    graph.add_edge(START, start_stage)
     graph.add_edge("researcher", "planner")
     graph.add_edge("planner", "executor")
     graph.add_edge("executor", END)
