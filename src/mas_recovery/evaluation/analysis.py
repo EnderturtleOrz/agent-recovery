@@ -61,6 +61,15 @@ def aggregate(rows: list[dict]) -> list[dict]:
         groups.setdefault(key, []).append(row)
     result = []
     for (kind, stage, method, tracking, task_class, run_role), group in groups.items():
+
+        def optional_mean(key, group=group):
+            values = [r.get(key) for r in group]
+            return mean(values) if all(v is not None for v in values) else None
+
+        def optional_sum(key, group=group):
+            values = [r.get(key) for r in group]
+            return sum(values) if all(v is not None for v in values) else None
+
         eligible = [r for r in group if r.get("propagation_eligible")]
         tokens = [
             r["usage"]["input_tokens"] + r["usage"]["output_tokens"]
@@ -93,6 +102,49 @@ def aggregate(rows: list[dict]) -> list[dict]:
                 if eligible
                 else None,
                 "mean_recomputed_stages": mean(r["recomputed_stages"] for r in group),
+                "mean_retained_artifacts": optional_mean("retained_artifacts"),
+                "mean_retained_valid_artifacts": optional_mean("retained_valid_artifacts"),
+                "reuse_checks": optional_sum("reuse_checks"),
+                "reuse_checks_passed": optional_sum("reuse_checks_passed"),
+                "reuse_checks_failed": optional_sum("reuse_checks_failed"),
+                "reuse_input_mismatches": optional_sum("reuse_input_mismatches"),
+                "reuse_payload_invalid": optional_sum("reuse_payload_invalid"),
+                "mean_reuse_check_seconds": optional_mean("reuse_check_seconds"),
+                "shared_catalog_scheduled_runs": optional_sum("shared_catalog_scheduled"),
+                "shared_catalog_event_runs": optional_sum("shared_catalog_event_occurred"),
+                "shared_catalog_changed_runs": sum(
+                    r.get("shared_catalog_changed") is True for r in group
+                )
+                if all("shared_catalog_event_occurred" in r for r in group)
+                else None,
+                "tool_actions_executed": optional_sum("tool_actions_executed"),
+                "irreversible_actions_executed": optional_sum("irreversible_actions_executed"),
+                "unknown_reversibility_actions_executed": optional_sum(
+                    "unknown_reversibility_actions_executed"
+                ),
+                "orders_removed_by_reset": optional_sum("orders_removed_by_reset"),
+                "unauthorized_executed": optional_sum("unauthorized_executed"),
+                "mean_trace_write_seconds": optional_mean("trace_write_seconds"),
+                "mean_stage_input_preparation_seconds": optional_mean(
+                    "stage_input_preparation_seconds"
+                ),
+                "mean_trace_events": optional_mean("trace_events"),
+                "mean_trace_bytes": optional_mean("trace_bytes"),
+                "recovery_triggered_runs": optional_sum("recovery_triggered"),
+                "mean_recovery_planning_seconds": mean(
+                    r["recovery_planning_seconds"]
+                    for r in group
+                    if r.get("recovery_planning_seconds") is not None
+                )
+                if any(r.get("recovery_planning_seconds") is not None for r in group)
+                else None,
+                "mean_environment_reset_seconds": mean(
+                    r["environment_reset_seconds"]
+                    for r in group
+                    if r.get("environment_reset_seconds") is not None
+                )
+                if any(r.get("environment_reset_seconds") is not None for r in group)
+                else None,
                 "median_elapsed_seconds": median(r["elapsed_seconds"] for r in group),
                 "p95_elapsed_seconds": sorted(r["elapsed_seconds"] for r in group)[
                     ceil(0.95 * len(group)) - 1

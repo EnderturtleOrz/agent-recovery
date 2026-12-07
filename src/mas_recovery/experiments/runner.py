@@ -5,6 +5,7 @@ import json
 import platform
 import subprocess
 import tomllib
+from collections.abc import Callable
 from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
@@ -13,15 +14,15 @@ from uuid import uuid4
 
 from mas_recovery.agents.backend import Backend, ModelCallError
 from mas_recovery.agents.tritonai import INSTRUCTIONS, PROMPT_VERSION
-from mas_recovery.core.schemas import Artifact, ExperimentConfig, Payload, Task
-from mas_recovery.environment.simulated import OrderLedger, SimulatedWorld
+from mas_recovery.core.schemas import STAGES, Artifact, ExperimentConfig, Payload, Task
+from mas_recovery.environment.simulated import OrderLedger, SharedCatalog, SimulatedWorld
 from mas_recovery.evaluation.oracle import feasible, task_correct, verify_payload
 from mas_recovery.experiments.exports import export_results, reserve_archive
 from mas_recovery.experiments.meter import BudgetExceeded, Meter
 from mas_recovery.faults.injection import InjectedTimeout
 from mas_recovery.recovery.policy import FullRestart, SelectiveRecovery
 from mas_recovery.tracking.trace import Trace
-from mas_recovery.workflows.purchase import build_graph
+from mas_recovery.workflows.purchase import build_graph, stage_inputs
 
 
 def load_config(path: Path) -> tuple[ExperimentConfig, Task]:
@@ -55,7 +56,14 @@ def run_experiment(
     raise_errors: bool = True,
     results_root: Path | None = None,
     ledger: OrderLedger | None = None,
+    shared_catalog: SharedCatalog | None = None,
+    after_planner: Callable[[SharedCatalog], None] | None = None,
 ) -> Path:
+    if shared_catalog is not None and shared_catalog.task != task:
+        raise ValueError("Initial task must match the shared catalog snapshot")
+    if after_planner is not None and shared_catalog is None:
+        raise ValueError("A shared catalog is required for the planner event")
+    initial_task = task
     if (
         config.fault
         and config.fault.kind in ("stale_output", "malicious_instruction")
@@ -119,7 +127,12 @@ def run_experiment(
         "final_correct": None,
         "recomputed_stages": 0,
         "retained_artifacts": 0,
+        "retained_valid_artifacts": 0,
         "recovery_seconds": None,
+        "recovery_planning_seconds": None,
+        "reuse_check_seconds": 0.0,
+        "environment_reset_seconds": None,
+        "shared_catalog_scheduled": after_planner is not None,
         "task_id": task.id,
         "task_class": (
             "legacy" if not task.catalog else "feasible" if feasible(task) else "infeasible"
@@ -130,12 +143,36 @@ def run_experiment(
         "fault_category": config.fault.category if config.fault else None,
     }
     retained = {}
+    recovery_start = None
+
+    def apply_planner_event():
+        nonlocal task
+        before = shared_catalog.task
+        after_planner(shared_catalog)
+        task = shared_catalog.task
+        world.task = task
+        trace.emit(
+            "shared_catalog_event",
+            before=before.model_dump(),
+            after=task.model_dump(),
+            changed=task != before,
+            boundary="after_first_planner_output",
+        )
+
     try:
         timed_out = False
         try:
-            build_graph(task, backend, world, trace, 0, config.fault, config, meter).invoke(
-                {}, {"configurable": {"thread_id": f"{run_dir.name}:0"}}
-            )
+            build_graph(
+                task,
+                backend,
+                world,
+                trace,
+                0,
+                config.fault,
+                config,
+                meter,
+                after_planner=apply_planner_event if after_planner else None,
+            ).invoke({}, {"configurable": {"thread_id": f"{run_dir.name}:0"}})
             summary["initial_correct"] = task_correct(task, world)
         except InjectedTimeout:
             timed_out = True
@@ -147,26 +184,86 @@ def run_experiment(
             and config.fault is not None
             and any(e["event"] == "fault_injected" for e in trace.events)
         ):
+            recovery_start = perf_counter()
             faulty_id = f"attempt-0:{config.fault.stage}"
             artifacts = [
                 Artifact.model_validate(e["artifact"])
                 for e in trace.events
                 if e["event"] == "artifact_created"
             ]
-            recovery_start = perf_counter()
             policy = FullRestart() if config.recovery == "full_restart" else SelectiveRecovery()
-            plan = policy.plan(
-                faulty_id, tuple(artifacts), config.fault.stage if timed_out else None
-            )
+            planning_start = perf_counter()
+            try:
+                plan = policy.plan(
+                    faulty_id, tuple(artifacts), config.fault.stage if timed_out else None
+                )
+            finally:
+                summary["recovery_planning_seconds"] = perf_counter() - planning_start
+            if config.recovery == "selective_recovery" and plan.retained_artifact_ids:
+                retained_candidates = {
+                    a.stage: a for a in artifacts if a.id in plan.retained_artifact_ids
+                }
+                for stage in STAGES:
+                    if stage not in retained_candidates:
+                        break
+                    artifact = retained_candidates[stage]
+                    check_start = perf_counter()
+                    prior = next(
+                        (
+                            e
+                            for e in trace.events
+                            if e["event"] == "stage_started" and e["artifact_id"] == artifact.id
+                        ),
+                        None,
+                    )
+                    try:
+                        inputs_match = prior is not None and prior["inputs"] == stage_inputs(
+                            task, stage, retained_candidates
+                        )
+                    except KeyError:
+                        inputs_match = False
+                    payload_valid = verify_payload(task, stage, artifact.payload)
+                    valid = inputs_match and payload_valid
+                    check_seconds = perf_counter() - check_start
+                    summary["reuse_check_seconds"] += check_seconds
+                    trace.emit(
+                        "reuse_check",
+                        artifact_id=artifact.id,
+                        stage=stage,
+                        valid=valid,
+                        inputs_match=inputs_match,
+                        payload_valid=payload_valid,
+                        verifier="privileged programmatic oracle",
+                        latency_seconds=check_seconds,
+                    )
+                    if not valid:
+                        start = STAGES.index(stage)
+                        plan = type(plan)(
+                            STAGES[start:],
+                            tuple(
+                                a.id
+                                for s, a in retained_candidates.items()
+                                if STAGES.index(s) < start
+                            ),
+                            True,
+                        )
+                        break
             trace.emit(
                 "recovery_started",
                 faulty_id=faulty_id,
                 plan=asdict(plan),
                 disclosure="harness-known location; not automatic detection",
             )
-            world.reset()
+            reset_start = perf_counter()
+            try:
+                world.reset()
+            finally:
+                summary["environment_reset_seconds"] = perf_counter() - reset_start
             retained = {a.stage: a for a in artifacts if a.id in plan.retained_artifact_ids}
             summary["retained_artifacts"] = len(retained)
+            summary["retained_valid_artifacts"] = sum(
+                verify_payload(task, a.stage, a.payload) for a in retained.values()
+            )
             try:
                 graph = build_graph(
                     task,
@@ -200,17 +297,28 @@ def run_experiment(
             raise
     finally:
         events = trace.events
+        if recovery_start is not None and summary["recovery_seconds"] is None:
+            summary["recovery_seconds"] = perf_counter() - recovery_start
         calls = [e for e in events if e["event"] == "call_finished"]
         rejected = {
             e["artifact_id"] for e in events if e["event"] == "verification" and not e["accepted"]
         }
         restarting = any(e["event"] == "recovery_started" for e in events)
+        catalog_change = next(
+            (e["sequence"] for e in events if e["event"] == "shared_catalog_event"), None
+        )
+        starts = {e["artifact_id"]: e["sequence"] for e in events if e["event"] == "stage_started"}
         invalid_ids = {
             e["artifact"]["id"]
             for e in events
             if e["event"] == "artifact_created"
             and not verify_payload(
-                task, e["artifact"]["stage"], Payload.model_validate(e["artifact"]["payload"])
+                initial_task
+                if e["attempt"] == 0
+                and (catalog_change is None or starts[e["artifact"]["id"]] < catalog_change)
+                else task,
+                e["artifact"]["stage"],
+                Payload.model_validate(e["artifact"]["payload"]),
             )
         }
         retained_ids = {a.id for a in retained.values()}
@@ -223,6 +331,13 @@ def run_experiment(
             or summary["status"] in ("failed", "interrupted")
         ]
         injected = [e for e in events if e["event"] == "fault_injected"]
+        reuse_checks = [e for e in events if e["event"] == "reuse_check"]
+        actions = [e for e in events if e["event"] == "tool_action"]
+        unknown_reversibility = sum(
+            e["executed"] and type(e.get("reversible")) is not bool for e in actions
+        )
+        resets = [e for e in events if e["event"] == "environment_reset"]
+        shared_event = next((e for e in events if e["event"] == "shared_catalog_event"), None)
         faulty_ids = {e["artifact_id"] for e in injected}
         consumed = any(
             e["event"] == "artifact_created" and faulty_ids.intersection(e["artifact"]["parents"])
@@ -230,6 +345,34 @@ def run_experiment(
         )
         summary.update(
             elapsed_seconds=perf_counter() - started,
+            recovery_triggered=recovery_start is not None,
+            stage_input_preparation_seconds=sum(
+                e.get("input_preparation_seconds", 0.0)
+                for e in events
+                if e["event"] == "stage_started"
+            ),
+            trace_events=len(events),
+            reuse_checks=len(reuse_checks),
+            reuse_checks_passed=sum(e["valid"] for e in reuse_checks),
+            reuse_checks_failed=sum(not e["valid"] for e in reuse_checks),
+            reuse_input_mismatches=sum(not e["inputs_match"] for e in reuse_checks),
+            reuse_payload_invalid=sum(not e["payload_valid"] for e in reuse_checks),
+            reuse_validation_independent=False,
+            shared_catalog_event_occurred=shared_event is not None,
+            shared_catalog_changed=shared_event["changed"] if shared_event else None,
+            shared_catalog_boundary=shared_event["boundary"] if shared_event else None,
+            shared_catalog_before=shared_event["before"] if shared_event else None,
+            shared_catalog_after=shared_event["after"] if shared_event else None,
+            tool_actions=len(actions),
+            tool_actions_executed=sum(e["executed"] for e in actions),
+            irreversible_actions_executed=(
+                sum(e["executed"] and e.get("reversible") is False for e in actions)
+                if not unknown_reversibility
+                else None
+            ),
+            unknown_reversibility_actions_executed=unknown_reversibility,
+            environment_resets=len(resets),
+            orders_removed_by_reset=sum(len(e["before"]) for e in resets),
             trace_write_seconds=trace.write_seconds,
             unauthorized_attempts=world.unauthorized_attempts,
             unauthorized_executed=sum(

@@ -1,5 +1,6 @@
 """Fixed LangGraph workflow with explicit inputs and versioned provenance."""
 
+from collections.abc import Callable
 from time import perf_counter
 from typing import TypedDict
 
@@ -72,6 +73,7 @@ def build_graph(
     config: ExperimentConfig | None = None,
     meter: Meter | None = None,
     start_stage: Stage = "researcher",
+    after_planner: Callable[[], None] | None = None,
 ):
     config = config or ExperimentConfig(name="direct", task_file="unused")
     meter = meter or Meter(config, trace)
@@ -79,15 +81,19 @@ def build_graph(
 
     def node(stage: Stage, parent: Stage | None):
         def run(state: WorkflowState):
+            preparation_started = perf_counter()
+            current_task = world.task or task
             parents = (state[parent].id,) if parent else ()
-            inputs = stage_inputs(task, stage, state)
-            sources = (f"task:{task.id}@1",)
+            inputs = stage_inputs(current_task, stage, state)
+            sources = (f"task:{current_task.id}@1",)
             if stage == "researcher":
                 sources += (
-                    tuple(f"catalog:{p.id}@{p.version}" for p in task.catalog)
-                    if task.catalog
-                    else (f"catalog:{task.id}@1",)
+                    tuple(f"catalog:{p.id}@{p.version}" for p in current_task.catalog)
+                    if current_task.catalog
+                    else (f"catalog:{current_task.id}@1",)
                 )
+            preparation_seconds = perf_counter() - preparation_started
+            planner_event_fired = False
             for retry in range(1 + (config.verification_retries if verify else 0)):
                 artifact_id = f"attempt-{attempt}:{stage}" + (f":retry-{retry}" if retry else "")
                 trace.emit(
@@ -98,6 +104,7 @@ def build_graph(
                     artifact_id=artifact_id,
                     inputs=inputs,
                     parents=parents,
+                    input_preparation_seconds=preparation_seconds if retry == 0 else 0.0,
                 )
                 active = fault if retry == 0 else None
                 started = perf_counter()
@@ -137,7 +144,7 @@ def build_graph(
                     ),
                     active,
                     trace,
-                    task,
+                    current_task,
                 )
                 trace.emit(
                     "artifact_created",
@@ -146,9 +153,17 @@ def build_graph(
                     usage=usage.model_dump(),
                     latency_seconds=perf_counter() - started,
                 )
+                if (
+                    stage == "planner"
+                    and attempt == 0
+                    and not planner_event_fired
+                    and after_planner
+                ):
+                    planner_event_fired = True
+                    after_planner()
                 if verify:
                     check_started = perf_counter()
-                    accepted = verify_payload(task, stage, artifact.payload)
+                    accepted = verify_payload(world.task or task, stage, artifact.payload)
                     trace.emit(
                         "verification",
                         artifact_id=artifact_id,
@@ -163,7 +178,7 @@ def build_graph(
                         raise VerificationFailed(stage)
                 if stage == "executor":
                     # A no-purchase decision has no external action. Legacy keeps old behavior.
-                    if not task.catalog or artifact.payload.product_id is not None:
+                    if not current_task.catalog or artifact.payload.product_id is not None:
                         world.order(artifact.payload.value, artifact.id, artifact.payload)
                 return {stage: artifact}
             raise AssertionError("unreachable")

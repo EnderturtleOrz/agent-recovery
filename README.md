@@ -1,5 +1,33 @@
 # Failure Propagation and Recovery in Multi-Agent Systems
 
+## Phase 2 实验：快速运行
+
+在项目根目录使用 Python 3.12，先安装环境；真实模型实验还需按 `.env.example` 配置 `.env` 中的 `OPENAI_BASE_URL`、`OPENAI_API_KEY` 和 `TRITONAI_MODEL`。
+
+```bash
+uv sync --locked --all-extras --python 3.12
+
+# 离线检查：6 个任务，模拟模型，不调用 API
+uv run --no-sync mas-recovery suite --backend fake --methods none full_restart always_verify selective_recovery --shared-catalog-change
+
+# 真实模型：24 个评估任务，比较四种方法与共享目录变化场景
+uv run --no-sync mas-recovery suite --backend tritonai --tasks data/tasks/purchase-eval-v5.json --methods none full_restart always_verify selective_recovery --shared-catalog-change
+```
+
+需要无共享目录变化的对照时，去掉 `--shared-catalog-change`，再运行一次。每个命令会创建新结果目录；真实模型命令每次安排 624 次工作流运行（模型调用次数可能更多），会消耗 API 配额。`fake` 结果仅用于检查程序，不能代表真实模型表现。
+
+命令结束后查看终端打印的 `results/suite-.../` 路径。先检查 `suite-manifest.json` 的 `status`、`runs` 和 `planned_runs`；`completed` 表示调度完成，仍需查看单次失败。写报告主要使用以下文件：
+
+| 结果文件 | 包含的数据 |
+| --- | --- |
+| `summary.csv` / `summary.json` | 按故障、阶段和方法汇总的成功率、重算和保留数量、复用检查、平均调用数、token、延迟与操作统计 |
+| `results.jsonl` | 每次运行的正确性、复用检查、状态变化、操作、耗时和 token 明细；失败运行也保留 |
+| `suite-manifest.json` / `dataset.json` | 方法、故障、预算、执行状态和任务数据 |
+| `overhead.json` | 启用 `--overhead` 时的磁盘 trace 持久化对照；不是完整依赖追踪开销 |
+| `artifacts/suite-.../runs/` | 原始 trace、模型请求和响应，用于检查具体案例 |
+
+报告中注明：故障位置由实验框架提供；always verify 和选择性复用检查使用可读取真值的程序验证器；目前订单是可撤销的模拟操作。共享状态事件只在初始执行期间首次产生 Planner 输出后触发；如果初始执行没有产生输出，恢复期间也不会补触发。请按记录如实报告。更多字段见 [Phase 2 说明](docs/phase2-reuse-validation.md)。
+
 CSE 291A · Option 5 · LangGraph + UCSD TritonAI
 
 Phase 1 experiment harness: a three-stage procurement workflow, controlled faults,
