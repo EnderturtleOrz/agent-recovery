@@ -33,6 +33,15 @@ class WorkflowState(TypedDict, total=False):
     executor: Artifact
 
 
+def stage_sources(task: Task, stage: Stage) -> tuple[str, ...]:
+    sources = (f"task:{task.id}@1",)
+    if stage != "researcher":
+        return sources
+    if not task.catalog:
+        return (*sources, f"catalog:{task.id}@1")
+    return (*sources, *(f"catalog:{p.id}@{p.version}" for p in task.catalog))
+
+
 def stage_inputs(task: Task, stage: Stage, state: WorkflowState) -> dict:
     if not task.catalog:
         if stage == "researcher":
@@ -85,13 +94,7 @@ def build_graph(
             current_task = world.task or task
             parents = (state[parent].id,) if parent else ()
             inputs = stage_inputs(current_task, stage, state)
-            sources = (f"task:{current_task.id}@1",)
-            if stage == "researcher":
-                sources += (
-                    tuple(f"catalog:{p.id}@{p.version}" for p in current_task.catalog)
-                    if current_task.catalog
-                    else (f"catalog:{current_task.id}@1",)
-                )
+            sources = stage_sources(current_task, stage)
             preparation_seconds = perf_counter() - preparation_started
             planner_event_fired = False
             for retry in range(1 + (config.verification_retries if verify else 0)):

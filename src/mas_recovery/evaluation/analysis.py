@@ -109,6 +109,8 @@ def aggregate(rows: list[dict]) -> list[dict]:
                 "reuse_checks_failed": optional_sum("reuse_checks_failed"),
                 "reuse_input_mismatches": optional_sum("reuse_input_mismatches"),
                 "reuse_payload_invalid": optional_sum("reuse_payload_invalid"),
+                "mean_version_check_seconds": optional_mean("version_check_seconds"),
+                "reuse_version_mismatches": optional_sum("reuse_version_mismatches"),
                 "mean_reuse_check_seconds": optional_mean("reuse_check_seconds"),
                 "shared_catalog_scheduled_runs": optional_sum("shared_catalog_scheduled"),
                 "shared_catalog_event_runs": optional_sum("shared_catalog_event_occurred"),

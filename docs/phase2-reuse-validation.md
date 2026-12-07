@@ -1,15 +1,20 @@
 # Phase 2: reuse validation and shared catalog scenario
 
-Selective recovery checks the original inputs of each retained stage against the current
-inputs and validates its output using the existing privileged, programmatic task oracle.
-If either check fails, recovery reruns from that stage. This oracle reads ground truth and
-does not require an LLM call; its runtime is included in recovery time. It must be identified
-as a privileged verifier when comparing selective recovery with other methods.
+Before retaining an artifact, selective recovery reconstructs its expected versioned
+sources from the current task snapshot. The researcher reads the whole catalog, so the
+check covers the task and every catalog entry, including additions and removals. The
+planner and executor depend on the task and their parent artifacts. A missing, extra,
+duplicated or stale source invalidates the candidate and its downstream suffix.
+The existing input snapshot comparison and privileged output oracle also run. All three
+checks must pass to reuse a result.
 
-`reuse_check` trace events record the input and payload checks. `retained_artifacts` and
-`retained_valid_artifacts` appear in per-run summaries. These checks are scoped to the
-fixed purchase workflow and the inputs it explicitly records; they are not a general
-solution for arbitrary external state or side effects.
+Each `reuse_check` records the declared and current sources, the three verdicts, and
+the duration of the version check. Run summaries record valid retained artifacts,
+version mismatches and total version-check time. The timer covers construction and
+comparison of source identifiers. The broader reuse-check timer includes the input
+comparison and programmatic oracle, which reads ground truth and uses zero inference
+tokens. The purchase workflow assumes a stable catalog snapshot during each recovery
+attempt. See the [three-condition experiment](../results/version-recovery/README.md).
 
 For a controlled shared-state test, create a `SharedCatalog(task)` and pass it to
 `run_experiment` together with an `after_planner` callback. The callback simulates an

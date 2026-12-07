@@ -278,3 +278,34 @@ def test_catalog_event_does_not_fire_in_recovery_after_initial_timeout(tmp_path,
     assert summary["final_correct"]
     assert summary["shared_catalog_scheduled"]
     assert not summary["shared_catalog_event_occurred"]
+
+
+def test_declared_stale_sources_force_rerun_with_matching_inputs_and_output(tmp_path, monkeypatch):
+    from mas_recovery.workflows import purchase
+
+    original = purchase.inject
+
+    def stale_provenance(artifact, *args):
+        result = original(artifact, *args)
+        if result.id == "attempt-0:researcher":
+            return result.model_copy(update={"sources": ("catalog:item-0@1",)})
+        return result
+
+    monkeypatch.setattr(purchase, "inject", stale_provenance)
+    config = ExperimentConfig(
+        name="stale-provenance",
+        task_file="inline",
+        recovery="selective_recovery",
+        fault=FaultSpec(kind="incorrect_result", stage="planner"),
+    )
+    path = run_experiment(config, generate_tasks(1)[0], FakeBackend(), tmp_path)
+    events = [json.loads(line) for line in (path / "trace.jsonl").read_text().splitlines()]
+    (check,) = [e for e in events if e["event"] == "reuse_check"]
+    assert check["inputs_match"] and check["payload_valid"]
+    assert not check["versions_match"] and not check["valid"]
+    assert check["recorded_sources"] == ["catalog:item-0@1"]
+    assert "catalog:item-0@2" in check["current_sources"]
+    summary = json.loads((path / "summary.json").read_text())
+    assert summary["final_correct"] and summary["recomputed_stages"] == 3
+    assert summary["reuse_version_mismatches"] == 1
+    assert summary["version_check_seconds"] == check["version_check_seconds"]

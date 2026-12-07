@@ -22,7 +22,7 @@ from mas_recovery.experiments.meter import BudgetExceeded, Meter
 from mas_recovery.faults.injection import InjectedTimeout
 from mas_recovery.recovery.policy import FullRestart, SelectiveRecovery
 from mas_recovery.tracking.trace import Trace
-from mas_recovery.workflows.purchase import build_graph, stage_inputs
+from mas_recovery.workflows.purchase import build_graph, stage_inputs, stage_sources
 
 
 def load_config(path: Path) -> tuple[ExperimentConfig, Task]:
@@ -92,6 +92,7 @@ def run_experiment(
     for source in sorted(source_root.rglob("*.py")):
         source_hash.update(str(source.relative_to(source_root)).encode())
         source_hash.update(source.read_bytes())
+    known_fault_id = f"attempt-0:{config.fault.stage}" if config.fault else None
     manifest = {
         "schema_version": 2,
         "config": config.model_dump(),
@@ -106,6 +107,7 @@ def run_experiment(
         "langgraph": version("langgraph"),
         "model": model,
         "git_commit": git_commit or None,
+        "scheduled_fault_id": known_fault_id,
         "fault_schedule": (
             "one-shot attempt 0; identity disclosed at completion or injected timeout"
         ),
@@ -185,7 +187,7 @@ def run_experiment(
             and any(e["event"] == "fault_injected" for e in trace.events)
         ):
             recovery_start = perf_counter()
-            faulty_id = f"attempt-0:{config.fault.stage}"
+            faulty_id = known_fault_id
             artifacts = [
                 Artifact.model_validate(e["artifact"])
                 for e in trace.events
@@ -208,6 +210,9 @@ def run_experiment(
                         break
                     artifact = retained_candidates[stage]
                     check_start = perf_counter()
+                    current_sources = stage_sources(task, stage)
+                    versions_match = sorted(artifact.sources) == sorted(current_sources)
+                    version_seconds = perf_counter() - check_start
                     prior = next(
                         (
                             e
@@ -223,7 +228,7 @@ def run_experiment(
                     except KeyError:
                         inputs_match = False
                     payload_valid = verify_payload(task, stage, artifact.payload)
-                    valid = inputs_match and payload_valid
+                    valid = versions_match and inputs_match and payload_valid
                     check_seconds = perf_counter() - check_start
                     summary["reuse_check_seconds"] += check_seconds
                     trace.emit(
@@ -231,6 +236,10 @@ def run_experiment(
                         artifact_id=artifact.id,
                         stage=stage,
                         valid=valid,
+                        recorded_sources=artifact.sources,
+                        current_sources=current_sources,
+                        versions_match=versions_match,
+                        version_check_seconds=version_seconds,
                         inputs_match=inputs_match,
                         payload_valid=payload_valid,
                         verifier="privileged programmatic oracle",
@@ -352,6 +361,9 @@ def run_experiment(
                 if e["event"] == "stage_started"
             ),
             trace_events=len(events),
+            disclosed_fault_id=known_fault_id if injected else None,
+            version_check_seconds=sum(e["version_check_seconds"] for e in reuse_checks),
+            reuse_version_mismatches=sum(not e["versions_match"] for e in reuse_checks),
             reuse_checks=len(reuse_checks),
             reuse_checks_passed=sum(e["valid"] for e in reuse_checks),
             reuse_checks_failed=sum(not e["valid"] for e in reuse_checks),
