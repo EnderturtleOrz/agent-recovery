@@ -223,8 +223,8 @@ def analyze(suite, raw):
     paragraph("## Recovery, inference cost and latency")
     paragraph(
         "Totals below include all fault runs for each method, including workflow failures. "
-        "Recovery time covers runs that started recovery. Unknown token totals are reported "
-        "as unavailable. Verification retries are included in overall inference cost."
+        "Recovery time covers runs that started recovery. Known tokens are lower bounds "
+        "when provider usage is missing. Verification retries count toward overall inference cost."
     )
     totals = []
     for m in methods:
@@ -237,7 +237,8 @@ def analyze(suite, raw):
                 sum(r["recomputed_stages"] for r in g),
                 sum(r["retained_valid_artifacts"] for r in g),
                 v["total_model_calls"],
-                v["total_tokens"] if v["total_tokens"] is not None else "unknown",
+                v["known_input_tokens"] + v["known_output_tokens"],
+                v["unknown_token_runs"],
                 number(v["mean_recovery_seconds"]),
                 number(v["median_elapsed_seconds"]),
                 number(v["p95_elapsed_seconds"]),
@@ -250,7 +251,8 @@ def analyze(suite, raw):
             "Recomputed stages",
             "Valid retained",
             "Calls",
-            "Total tokens",
+            "Known tokens",
+            "Runs missing usage",
             "Mean recovery s",
             "Median total s",
             "p95 total s",
