@@ -14,7 +14,7 @@ full order record and owner are compared before and after recovery.
 
 ## Results
 
-Each cell is one run on the deterministic backend. Correctness uses the catalog at
+Each row is one TritonAI run using `api-glm-5.3-flash` on commit `2950e73`. Correctness uses the catalog at
 completion. Valid reuse counts artifacts retained across attempts and checked against
 the current task. Version time covers construction and comparison of source identifiers.
 Extra calls count stage generations during recovery or verification retries. Extra tokens
@@ -22,15 +22,15 @@ are the sum of their input and output tokens. The version check itself makes zer
 
 | Condition | Method | Correct | Final cents | Valid reuse | Version time (µs) | Extra calls | Extra tokens |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Unchanged | Selective | 1/1 | 330 | 1 | 7.77 | 2 | 0 |
-| Unchanged | Restart | 1/1 | 330 | 0 | — | 3 | 0 |
-| Unchanged | Verify | 1/1 | 330 | 0 | — | 1 | 0 |
-| Price change | Selective | 1/1 | 350 | 0 | 4.99 | 3 | 0 |
-| Price change | Restart | 1/1 | 350 | 0 | — | 3 | 0 |
-| Price change | Verify | 0/1 | no order | 0 | — | 1 | 0 |
-| Unrelated order | Selective | 1/1 | 330 | 1 | 4.21 | 2 | 0 |
-| Unrelated order | Restart | 1/1 | 330 | 0 | — | 3 | 0 |
-| Unrelated order | Verify | 1/1 | 330 | 0 | — | 1 | 0 |
+| Unchanged | Selective | 1/1 | 330 | 1 | 11.21 | 2 | 904 |
+| Unchanged | Restart | 1/1 | 330 | 0 | — | 3 | 1,586 |
+| Unchanged | Verify | 1/1 | 330 | 0 | — | 1 | 561 |
+| Price change | Selective | 1/1 | 350 | 0 | 6.49 | 3 | 1,539 |
+| Price change | Restart | 1/1 | 350 | 0 | — | 3 | 1,559 |
+| Price change | Verify | 0/1 | no order | 0 | — | 1 | 556 |
+| Unrelated order | Selective | 1/1 | 330 | 1 | 5.42 | 2 | 883 |
+| Unrelated order | Restart | 1/1 | 330 | 0 | — | 3 | 1,561 |
+| Unrelated order | Verify | 1/1 | 330 | 0 | — | 1 | 577 |
 
 All three methods preserved the other run's order. The price change invalidated the
 researcher's recorded v2 source and selective recovery refreshed the quote. Always
@@ -38,25 +38,18 @@ verify retried the planner with the original researcher output and exhausted its
 allowance. An additional regression test corrupts only the declared sources and confirms
 selective recovery rejects the artifact even when the input snapshot and payload pass.
 
-The deterministic backend consumes zero inference tokens for every stage. Provider
-usage for these nine runs is unmeasured. Individual microsecond timings describe this
-run only. The CSV contains unrounded measurements, both token directions and the run IDs.
-[Measurements](measurements.csv)
-
-An earlier TritonAI pilot on commit `de35bdd` used the same task and planner fault with
-an unchanged catalog. Its extra input/output tokens were 800/89 for selective recovery,
-1,333/266 for restart, and 500/69 for always verify. Those historical observations used
-`api-glm-5.3-flash` and are excluded from the matrix above.
+Each condition and method has one observation. Token counts come from provider
+usage for the recorded calls. The CSV includes input and output tokens separately,
+unrounded version-check timings and the run IDs. [Measurements](measurements.csv)
 
 ## Reproduction
 
 From the repository root with the project environment active, choose a fresh output directory.
 
 ```bash
-python scripts/run_version_recovery.py --output artifacts/version-matrix
 python scripts/run_version_recovery.py --backend tritonai --output artifacts/version-matrix-tritonai
 ```
 
-Each command writes measurements.csv and per-run manifests, summaries and traces.
+The command writes measurements.csv and per-run manifests, summaries and traces.
 External writer runs have their own directory and are excluded from focal inference cost.
 Missing provider token usage is exported as an empty field.
