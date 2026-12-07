@@ -14,7 +14,7 @@ from uuid import uuid4
 from mas_recovery.agents.backend import Backend, ModelCallError
 from mas_recovery.agents.tritonai import INSTRUCTIONS, PROMPT_VERSION
 from mas_recovery.core.schemas import Artifact, ExperimentConfig, Payload, Task
-from mas_recovery.environment.simulated import SimulatedWorld
+from mas_recovery.environment.simulated import OrderLedger, SimulatedWorld
 from mas_recovery.evaluation.oracle import feasible, task_correct, verify_payload
 from mas_recovery.experiments.exports import export_results, reserve_archive
 from mas_recovery.experiments.meter import BudgetExceeded, Meter
@@ -54,6 +54,7 @@ def run_experiment(
     *,
     raise_errors: bool = True,
     results_root: Path | None = None,
+    ledger: OrderLedger | None = None,
 ) -> Path:
     if (
         config.fault
@@ -103,7 +104,13 @@ def run_experiment(
         "verifier": "privileged programmatic oracle upper bound; zero inference calls",
     }
     (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    world = SimulatedWorld(trace, task.budget, task=task)
+    world = SimulatedWorld(
+        trace,
+        task.budget,
+        task=task,
+        ledger=ledger if ledger is not None else OrderLedger(),
+        run_id=run_dir.name,
+    )
     meter = Meter(config, trace)
     started = perf_counter()
     summary: dict = {
