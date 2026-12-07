@@ -15,6 +15,21 @@ class OrderLedger:
 
 
 @dataclass
+class SharedCatalog:
+    """Explicit shared task snapshot for controlled changes between execution and recovery."""
+
+    task: Task
+
+    def update(self, task: Task) -> None:
+        validated = Task.model_validate(task.model_dump())
+        if validated.model_dump(exclude={"catalog"}) != self.task.model_dump(exclude={"catalog"}):
+            raise ValueError("Shared catalog updates may only change catalog entries")
+        if self.task.catalog and not validated.catalog:
+            raise ValueError("A structured task's shared catalog cannot be empty")
+        self.task = validated
+
+
+@dataclass
 class SimulatedWorld:
     trace: Trace
     budget: int

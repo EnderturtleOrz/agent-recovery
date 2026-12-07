@@ -6,6 +6,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from mas_recovery.core.schemas import ExperimentConfig, FaultSpec, Task
+from mas_recovery.environment.simulated import SharedCatalog
 from mas_recovery.evaluation.analysis import aggregate, paired_metrics
 from mas_recovery.experiments.exports import export_results, reserve_archive
 from mas_recovery.experiments.runner import run_experiment
@@ -39,6 +40,7 @@ def run_suite(
     max_output_tokens=2048,
     results_root: Path | None = None,
     methods=METHODS,
+    shared_catalog_change=False,
 ) -> Path:
     methods = tuple(methods)
     if (
@@ -81,6 +83,11 @@ def run_suite(
         "repeats": repeats,
         "faults": [f.model_dump() for f in FAULTS],
         "methods": methods,
+        "shared_catalog_scenario": (
+            "first product price +1 cent and version +1 after first planner output"
+            if shared_catalog_change
+            else None
+        ),
         "limits": common,
         "runs": 0,
         "planned_runs": len(tasks)
@@ -129,8 +136,26 @@ def run_suite(
             tracking=tracking,
             **common,
         )
+
+        def change_catalog(shared):
+            first, *rest = shared.task.catalog
+            changed = first.model_copy(
+                update={"unit_price": first.unit_price + 1, "version": first.version + 1}
+            )
+            shared.update(shared.task.model_copy(update={"catalog": (changed, *rest)}))
+
+        shared = SharedCatalog(task) if shared_catalog_change else None
         try:
-            path = run_experiment(config, task, backend, suite / "runs", model, raise_errors=False)
+            path = run_experiment(
+                config,
+                task,
+                backend,
+                suite / "runs",
+                model,
+                raise_errors=False,
+                shared_catalog=shared,
+                after_planner=change_catalog if shared else None,
+            )
         except KeyboardInterrupt as error:
             path = getattr(error, "run_dir", None)
             if path is not None:

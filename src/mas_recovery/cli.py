@@ -41,6 +41,11 @@ def main() -> None:
     suite.add_argument("--methods", nargs="+", choices=methods, default=methods[:3])
     suite.add_argument("--output", type=Path, default=Path("artifacts"))
     suite.add_argument("--overhead", action="store_true")
+    suite.add_argument(
+        "--shared-catalog-change",
+        action="store_true",
+        help="Change the first product's price and version after the first planner output",
+    )
     suite.add_argument("--max-calls", type=int, default=12)
     suite.add_argument("--max-seconds", type=float, default=120)
     suite.add_argument("--max-total-tokens", type=int)
@@ -102,6 +107,7 @@ def main() -> None:
             max_output_tokens=args.max_output_tokens,
             results_root=args.results_output,
             methods=args.methods,
+            shared_catalog_change=args.shared_catalog_change,
         )
 
     try:
