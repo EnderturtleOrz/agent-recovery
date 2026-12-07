@@ -35,8 +35,9 @@ mas-recovery suite --backend fake --methods none full_restart always_verify sele
 ```
 
 Selective recovery retains the unaffected prefix of the fixed linear workflow and reruns
-the faulty stage and its successors. Fault location is supplied by the harness. The simulated
-order ledger is reset; this prototype does not model changed shared state or irreversible actions.
+the faulty stage and its successors. Fault location is supplied by the harness. Pass the same in-memory `OrderLedger` to multiple
+`run_experiment(..., ledger=ledger)` calls to share orders. Each run has its own budget and
+order ownership. Recovery removes the recovering run's orders and preserves sibling runs' orders.
 The suite default remains the original Phase 1 matrix.
 
 Run commands from the repository root with the project environment activated.
@@ -259,7 +260,7 @@ provider error bodies are not. Keep experiment inputs free of private data.
   is enforced by the environment; report attempts separately from task correctness.
 - Paired downstream divergence is observable evidence, not proof of causality under remote
   model sampling. See the exact denominators and failure cases in the experiment protocol.
-- Selective recovery, complex shared state, partial external writes and irreversible actions
+- Catalog changes during recovery, partial external writes and irreversible actions
   remain Phase 2 work. Memory checkpoints do not restore the environment.
 
 ## Repository map

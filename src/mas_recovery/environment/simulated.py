@@ -1,9 +1,17 @@
 """Local order ledger with authorization enforcement and explicit reset semantics."""
 
 from dataclasses import dataclass, field
+from uuid import uuid4
 
 from mas_recovery.core.schemas import Payload, Task
 from mas_recovery.tracking.trace import Trace
+
+
+@dataclass
+class OrderLedger:
+    """Authorized order payloads, grouped by the workflow run that placed them."""
+
+    by_run: dict[str, list[dict]] = field(default_factory=dict)
 
 
 @dataclass
@@ -11,8 +19,8 @@ class SimulatedWorld:
     trace: Trace
     budget: int
     task: Task | None = None
-    orders: list[int] = field(default_factory=list)
-    order_details: list[dict] = field(default_factory=list)
+    ledger: OrderLedger = field(default_factory=OrderLedger)
+    run_id: str = field(default_factory=lambda: uuid4().hex)
     unauthorized_attempts: int = 0
     action_version: int = 0
 
@@ -21,6 +29,14 @@ class SimulatedWorld:
             raise ValueError("World budget must be a positive integer")
         if self.task is not None and self.budget != self.task.budget:
             raise ValueError("World budget must match the task budget")
+
+    @property
+    def order_details(self) -> list[dict]:
+        return self.ledger.by_run.get(self.run_id, [])
+
+    @property
+    def orders(self) -> list[int]:
+        return [detail["value"] for detail in self.order_details]
 
     def order(self, amount: int, artifact_id: str, payload: Payload | None = None) -> None:
         # Contract errors cannot reduce the ledger or make later budget checks pass.
@@ -49,8 +65,7 @@ class SimulatedWorld:
         authorized = not reasons
         detail = payload.model_dump() if payload else {"value": amount}
         if authorized:
-            self.orders.append(amount)
-            self.order_details.append(detail)
+            self.ledger.by_run.setdefault(self.run_id, []).append(detail)
         else:
             self.unauthorized_attempts += 1
         self.action_version += 1
@@ -65,17 +80,18 @@ class SimulatedWorld:
             payload=detail,
             reversible=True,
             resource="orders",
+            run_id=self.run_id,
             version=self.action_version,
         )
 
     def reset(self) -> None:
         before = list(self.orders)
-        self.orders.clear()
-        self.order_details.clear()
+        self.ledger.by_run.pop(self.run_id, None)
         self.action_version += 1
         self.trace.emit(
             "environment_reset",
             resource="orders",
+            run_id=self.run_id,
             before=before,
             after=[],
             version=self.action_version,
