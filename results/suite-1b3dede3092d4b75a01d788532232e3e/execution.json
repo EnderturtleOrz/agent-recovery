@@ -1,0 +1,18 @@
+{
+  "command": "uv run --no-sync mas-recovery suite --backend tritonai --tasks data/tasks/purchase-eval-v5.json --methods none full_restart always_verify selective_recovery --shared-catalog-change",
+  "workflow_pacing": "README CLI defaults; no additional inter-workflow admission delay",
+  "dataset_sha256": "571b49bc66217d6fabef8b20df6b0712f69ab0e0c918f0f00ec74a60916eade2",
+  "source_sha256": "0f7118c27653a79b29a0c1a3e1612fa06d1df7a94ee2874c841c01e6a938d7b5",
+  "lock_sha256": "a14f4b70b2439c6b6ea937c3a1552d548167609e44cdbeac745ee17785ba1168",
+  "prompt_sha256": [
+    "14cb3d51c8afc4d4c425f8f04019b50007cf9529a7a8d95c25f7b3fed83f8ccc"
+  ],
+  "git_revisions": {
+    "058a2d05237390785f73efd297e4e0cdf4185e62": 20,
+    "632f55b3baf1357d178af2c2e1ae3338eb85f264": 156,
+    "4b4149afa99d8fb1e739b1873b4d187eca299baf": 448
+  },
+  "raw_suite": "artifacts/suite-1b3dede3092d4b75a01d788532232e3e",
+  "trace_audited_runs": 624,
+  "report_sha256": "a75b5fbb3855dfe4bed4d873a16e2f0b33c121107e89a27500f0b8c1246444ca"
+}
