@@ -20,8 +20,17 @@ from mas_recovery.core.schemas import Task
 from mas_recovery.experiments import suite as suite_module
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(*, phase2=False, driver=Path(__file__)):
+    parser = argparse.ArgumentParser(
+        description="Run the four-method Phase 2 matrix with API pacing." if phase2 else __doc__
+    )
+    if phase2:
+        parser.add_argument(
+            "--shared-catalog-change",
+            action=argparse.BooleanOptionalAction,
+            default=True,
+            help="Change the first product after planner output",
+        )
     parser.add_argument("--tasks", type=Path, default=Path("data/tasks/purchase-eval-v5.json"))
     parser.add_argument("--backend", choices=("fake", "tritonai"), default="tritonai")
     parser.add_argument("--output", type=Path, default=Path("artifacts"))
@@ -32,6 +41,12 @@ def main():
         parser.error("seconds-per-model-call must be between 1 and 10")
     if PROMPT_VERSION != "purchase-v5":
         parser.error("This evaluation driver requires purchase-v5")
+    suite_options = {}
+    if phase2:
+        suite_options.update(
+            methods=(*suite_module.METHODS, "selective_recovery"),
+            shared_catalog_change=args.shared_catalog_change,
+        )
     tasks = [Task.model_validate(t) for t in json.loads(args.tasks.read_text())]
     load_dotenv(Path.cwd() / ".env", override=False)
     # Capture provenance before inference; do not snapshot potentially edited code at exit.
@@ -97,7 +112,7 @@ def main():
     try:
         if args.backend == "fake":
             suite_path = suite_module.run_suite(
-                tasks, FakeBackend(), args.output, results_root=args.results_output
+                tasks, FakeBackend(), args.output, results_root=args.results_output, **suite_options
             )
         else:
             model = os.environ.get("TRITONAI_MODEL")
@@ -111,6 +126,7 @@ def main():
                     backend_name="tritonai",
                     model=model,
                     results_root=args.results_output,
+                    **suite_options,
                 )
         if stop_status is not None:
             # A quota rejection on the very last row must not leave a completed manifest.
@@ -138,7 +154,7 @@ def main():
                 pacing_location="between workflows, outside per-run meters and latency",
                 model_retries="none beyond the configured verification-stage retry",
                 infrastructure_stop_http_status=stop_status,
-                execution_driver_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                execution_driver_sha256=hashlib.sha256(driver.read_bytes()).hexdigest(),
             )
             (destination / "source-snapshot.json").write_text(
                 json.dumps(
@@ -156,7 +172,9 @@ def main():
             if origin_bytes is not None:
                 (destination / "dataset-origin.json").write_bytes(origin_bytes)
             (destination / "execution.json").write_text(json.dumps(note, indent=2) + "\n")
-            shutil.copyfile(__file__, destination / "execution-driver.py")
+            shutil.copyfile(driver, destination / "execution-driver.py")
+            if phase2:
+                shutil.copyfile(__file__, destination / "run_phase1.py")
             print(f"Results: {destination}", flush=True)
 
 

@@ -14,6 +14,14 @@ uv run --no-sync mas-recovery suite --backend fake --methods none full_restart a
 uv run --no-sync mas-recovery suite --backend tritonai --tasks data/tasks/purchase-eval-v5.json --methods none full_restart always_verify selective_recovery --shared-catalog-change
 ```
 
+如需沿用 Phase 1 的工作流间限速、HTTP 配额错误停止和源码归档，可使用同一实验矩阵的入口：
+
+```bash
+uv run --no-sync python scripts/run_phase2.py
+```
+
+该入口默认使用 TritonAI、24 个评估任务、四种方法，并开启共享目录变化。可用 `--backend fake` 做离线复核，或用 `--no-shared-catalog-change` 跑静态目录对照。每次启动都会创建独立 suite。
+
 需要无共享目录变化的对照时，去掉 `--shared-catalog-change`，再运行一次。每个命令会创建新结果目录；真实模型命令每次安排 624 次工作流运行（模型调用次数可能更多），会消耗 API 配额。`fake` 结果仅用于检查程序，不能代表真实模型表现。
 
 命令结束后查看终端打印的 `results/suite-.../` 路径。先检查 `suite-manifest.json` 的 `status`、`runs` 和 `planned_runs`；`completed` 表示调度完成，仍需查看单次失败。写报告主要使用以下文件：
