@@ -1,0 +1,10 @@
+{
+  "task_source": "data/tasks/purchase-eval-v5.json",
+  "prompt_version": "purchase-v5",
+  "seconds_per_model_call": 1.2,
+  "total_admission_wait_seconds": 754.4895950960927,
+  "pacing_location": "between workflows, outside per-run meters and latency",
+  "model_retries": "none beyond the configured verification-stage retry",
+  "infrastructure_stop_http_status": null,
+  "execution_driver_sha256": "b3d0dfde0c9aeb17428326c67679835ec8f3711d0f76b63418be3714dbf2b761"
+}

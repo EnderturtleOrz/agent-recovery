@@ -1,0 +1,34 @@
+{
+  "runs": 624,
+  "checked_retained": 48,
+  "http_status": {
+    "200": 2424
+  },
+  "examples": {
+    "valid reuse": {
+      "run_id": "f16530444fa14ab99278642f56d2bcc7",
+      "task_id": "purchase-29108-000",
+      "fault": "incorrect_result",
+      "stage": "planner",
+      "changed": null,
+      "recorded": [
+        "task:purchase-29108-000@1",
+        "catalog:item-0@2",
+        "catalog:item-1@2",
+        "catalog:item-2@2"
+      ],
+      "current": [
+        "task:purchase-29108-000@1",
+        "catalog:item-0@2",
+        "catalog:item-1@2",
+        "catalog:item-2@2"
+      ],
+      "retained": 1,
+      "rerun": 2,
+      "removed": [
+        119
+      ],
+      "final_order": 112
+    }
+  }
+}

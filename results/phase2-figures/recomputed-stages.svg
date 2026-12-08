@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" role="img" aria-label="Recomputed stages per fault run">
+<style>
+.viz{--surface:#ffffff;--text-1:#191919;--text-2:#666666;--grid:#e6e6e6;--static:#257de0;--dynamic:#f47230;}
+@media (prefers-color-scheme: dark){.viz{--surface:#191919;--text-1:#efefef;--text-2:#9c9c9c;--grid:#333333;--static:#338ced;--dynamic:#e76624;}}
+text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+.t{font-size:16px;font-weight:600;fill:var(--text-1)}
+.s,.ax{font-size:12px;fill:var(--text-2)}
+.v{font-size:11px;fill:var(--text-1)}
+.lg{font-size:12px;fill:var(--text-1)}
+.hit:hover+.bar{opacity:.8}
+</style>
+<g class="viz">
+<rect width="720" height="400" fill="var(--surface)"/>
+<text class="t" x="64" y="28">Recomputed stages per fault run</text>
+<text class="s" x="64" y="48">Mean stages rerun during recovery, over 144 fault runs per method</text>
+<rect x="64" y="62" width="12" height="12" rx="2" fill="var(--static)"/>
+<text class="lg" x="82" y="72">Static catalog</text>
+<rect x="218" y="62" width="12" height="12" rx="2" fill="var(--dynamic)"/>
+<text class="lg" x="236" y="72">Shared-catalog change</text>
+<line x1="64" x2="696" y1="344.0" y2="344.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="348.0" text-anchor="end">0.00</text>
+<line x1="64" x2="696" y1="281.0" y2="281.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="285.0" text-anchor="end">1.00</text>
+<line x1="64" x2="696" y1="218.0" y2="218.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="222.0" text-anchor="end">2.00</text>
+<line x1="64" x2="696" y1="155.0" y2="155.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="159.0" text-anchor="end">3.00</text>
+<line x1="64" x2="696" y1="92.0" y2="92.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="96.0" text-anchor="end">4.00</text>
+<text class="ax" x="222.0" y="366" text-anchor="middle">full_restart</text>
+<rect class="hit" x="165.0" y="92" width="56.0" height="252" fill="transparent"><title>Static catalog · full_restart: 3.00</title></rect>
+<path class="bar" d="M165.0,344.0 V159.0 Q165.0,155.0 169.0,155.0 H217.0 Q221.0,155.0 221.0,159.0 V344.0 Z" fill="var(--static)"><title>Static catalog · full_restart: 3.00</title></path>
+<text class="v" x="193.0" y="149.0" text-anchor="middle">3.00</text>
+<rect class="hit" x="223.0" y="92" width="56.0" height="252" fill="transparent"><title>Shared-catalog change · full_restart: 3.00</title></rect>
+<path class="bar" d="M223.0,344.0 V159.0 Q223.0,155.0 227.0,155.0 H275.0 Q279.0,155.0 279.0,159.0 V344.0 Z" fill="var(--dynamic)"><title>Shared-catalog change · full_restart: 3.00</title></path>
+<text class="v" x="251.0" y="149.0" text-anchor="middle">3.00</text>
+<text class="ax" x="538.0" y="366" text-anchor="middle">selective_recovery</text>
+<rect class="hit" x="481.0" y="92" width="56.0" height="252" fill="transparent"><title>Static catalog · selective_recovery: 2.67</title></rect>
+<path class="bar" d="M481.0,344.0 V180.0 Q481.0,176.0 485.0,176.0 H533.0 Q537.0,176.0 537.0,180.0 V344.0 Z" fill="var(--static)"><title>Static catalog · selective_recovery: 2.67</title></path>
+<text class="v" x="509.0" y="170.0" text-anchor="middle">2.67</text>
+<rect class="hit" x="539.0" y="92" width="56.0" height="252" fill="transparent"><title>Shared-catalog change · selective_recovery: 2.83</title></rect>
+<path class="bar" d="M539.0,344.0 V169.5 Q539.0,165.5 543.0,165.5 H591.0 Q595.0,165.5 595.0,169.5 V344.0 Z" fill="var(--dynamic)"><title>Shared-catalog change · selective_recovery: 2.83</title></path>
+<text class="v" x="567.0" y="159.5" text-anchor="middle">2.83</text>
+<line x1="64" x2="696" y1="344.0" y2="344.0" stroke="var(--text-2)" stroke-width="1"/>
+</g></svg>
