@@ -197,6 +197,18 @@ def analyze(suite, raw):
         f"There were {unknown} missing input/output usage fields across calls. All scheduled "
         "outcomes remain in their assigned condition."
     )
+    http_failures = sum(r.get("error_type") == "HTTPStatusError" for r in rows)
+    if http_failures:
+        statuses = checked["http_status"]
+        paragraph(
+            f"**Partial model evidence.** Provider HTTP errors ended {http_failures} workflows. "
+            f"The trace audit recorded {statuses.get('429', 0)} HTTP 429 responses and "
+            f"{statuses.get('422', 0)} HTTP 422 responses. These failures remain in the scheduled "
+            "denominators, so the success rates below include provider availability. "
+            "A follow-up should collect the affected task/method/fault combinations under the "
+            "same budgets after checking service limits and diagnosing rejected requests. "
+            "Archive follow-up measurements separately from this original suite."
+        )
     paragraph("## Task outcomes")
     for role in ("clean", "clean_verify"):
         group = [r for r in rows if r["run_role"] == role]

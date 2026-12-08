@@ -6,6 +6,8 @@ The per-workflow limits were 12 generation calls, 120 seconds, and 2,048 output 
 
 The suite journal contains 624/624 scheduled workflows. 316 finished execution and 308 ended with a recorded failure. The model meter counted 1,734 calls and 806,845 known input plus output tokens. There were 462 missing input/output usage fields across calls. All scheduled outcomes remain in their assigned condition.
 
+**Partial model evidence.** Provider HTTP errors ended 231 workflows. The trace audit recorded 230 HTTP 429 responses and 1 HTTP 422 responses. These failures remain in the scheduled denominators, so the success rates below include provider availability. A follow-up should collect the affected task/method/fault combinations under the same budgets after checking service limits and diagnosing rejected requests. Archive follow-up measurements separately from this original suite.
+
 ## Task outcomes
 
 The `clean` control finished correctly in 9/24 (37.5%) runs.
