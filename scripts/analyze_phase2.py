@@ -1,7 +1,8 @@
-"""Audit and report the complete shared-catalog purchase evaluation, without inference."""
+"""Audit and report a complete Phase 2 purchase evaluation (static or shared catalog)."""
 
 import argparse
 import json
+import os
 from collections import Counter
 from pathlib import Path
 from statistics import mean
@@ -108,8 +109,9 @@ def audit(suite, raw, rows, tasks):
     )
 
 
-def analyze(suite, raw):
+def analyze(suite, raw, report_path=None):
     manifest = json.loads((suite / "suite-manifest.json").read_text())
+    dynamic = bool(manifest.get("shared_catalog_scenario"))
     tasks = {t["id"]: t for t in json.loads((suite / "dataset.json").read_text())}
     rows = read_jsonl(suite / "results.jsonl")
     methods = manifest["methods"]
@@ -126,8 +128,8 @@ def analyze(suite, raw):
     assert (
         keys == expected and len(keys) == len(rows) == manifest["runs"] == manifest["planned_runs"]
     )
-    assert manifest["status"] == "completed" and manifest["shared_catalog_scenario"]
-    assert all(r["shared_catalog_scheduled"] for r in rows)
+    assert manifest["status"] == "completed"
+    assert all(bool(r["shared_catalog_scheduled"]) == dynamic for r in rows)
     if raw:
         audit(suite, raw, rows, tasks)
     checked = json.loads((suite / "trace-audit.json").read_text())
@@ -168,15 +170,22 @@ def analyze(suite, raw):
     def success(group):
         return fraction(sum(bool(r["final_correct"]) for r in group), len(group))
 
-    paragraph("# Phase 2 results for version-aware selective recovery")
+    scenario = "shared-catalog" if dynamic else "static-catalog"
+    paragraph(f"# Phase 2 results for version-aware selective recovery ({scenario})")
+    if dynamic:
+        event = (
+            "The first planner output triggers a one-cent price increase and version increment "
+            "for the first catalog item. Controls also receive this event. A missing planner "
+            "output can prevent the event."
+        )
+    else:
+        event = "The catalog stays unchanged for the whole workflow, including recovery."
     paragraph(
-        f"The README shared-catalog evaluation ran {len(rows)} workflows on {len(tasks)} "
+        f"The {scenario} evaluation ran {len(rows)} workflows on {len(tasks)} "
         f"tasks with {manifest['backend']} model `{manifest['model']}`. "
         "Each task has two clean controls "
         "and six fault schedules paired across four methods. Each cell has one draw per task. "
-        "The first planner output triggers a one-cent price increase and version increment for "
-        "the first catalog item. Controls also receive this event. A missing planner output "
-        "can prevent the event. Correctness uses the environment at completion."
+        f"{event} Correctness uses the environment at completion."
     )
     paragraph(
         "The per-workflow limits were 12 generation calls, 120 seconds, and 2,048 output "
@@ -359,7 +368,12 @@ def analyze(suite, raw):
         f"{duration * 1000:.3f} ms in total. Whole-catalog research reads every entry, so even a "
         "single changed source can force a full rerun. A planner timeout before output leaves "
         "the catalog unchanged and can preserve research. This event schedule couples drift "
-        "to stage completion. No separate static-catalog matrix or disk-overhead pairs were run."
+        "to stage completion."
+        if dynamic
+        else f"Across the suite, the catalog changed in {changed_runs}/{len(rows)} runs. "
+        f"Selective recovery performed {nchecks} candidate checks, which took "
+        f"{duration * 1000:.3f} ms in total. With a static catalog every recorded source "
+        "version stays current, so reuse is limited only by the fault location."
     )
     paragraph("## Propagation, safety and task mix")
     paragraph(
@@ -449,19 +463,26 @@ def analyze(suite, raw):
         f"[Run metadata]({suite.name}/run-metadata.jsonl)"
     )
     paragraph(
-        f"Run the real-model command in the [README](../README.md) to create a fresh suite. "
-        "Regenerate this report offline with "
+        "Run `python scripts/run_phase2.py` (add `--no-shared-catalog-change` for the static "
+        "catalog) to create a fresh suite. Regenerate this report offline with "
         f"`python -m scripts.analyze_phase2 results/{suite.name}`. "
         f"Add `--raw artifacts/{suite.name}` to repeat the trace audit. "
         "The nine-run [focused experiment](version-recovery/README.md) uses a different event "
         "and is reported separately."
     )
-    (suite.parent / "phase2-results.md").write_text("\n\n".join(report) + "\n")
+    text = "\n\n".join(report) + "\n"
+    if report_path is not None:
+        link = os.path.relpath(suite.resolve(), report_path.resolve().parent)
+        text = text.replace(f"]({suite.name}/", f"]({link}/")
+    (report_path or suite.parent / "phase2-results.md").write_text(text)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("suite", type=Path)
     parser.add_argument("--raw", type=Path)
+    parser.add_argument(
+        "--report", type=Path, help="Markdown output (default: results/phase2-results.md)"
+    )
     args = parser.parse_args()
-    analyze(args.suite, args.raw)
+    analyze(args.suite, args.raw, args.report)
