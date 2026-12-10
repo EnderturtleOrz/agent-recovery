@@ -1,0 +1,57 @@
+{
+  "runs": 624,
+  "checked_retained": 24,
+  "http_status": {
+    "200": 2432
+  },
+  "examples": {
+    "stale source": {
+      "run_id": "e4d61f026d1c42a0b9b2012050c2772e",
+      "task_id": "purchase-29108-000",
+      "fault": "incorrect_result",
+      "stage": "planner",
+      "changed": true,
+      "recorded": [
+        "task:purchase-29108-000@1",
+        "catalog:item-0@2",
+        "catalog:item-1@2",
+        "catalog:item-2@2"
+      ],
+      "current": [
+        "task:purchase-29108-000@1",
+        "catalog:item-0@3",
+        "catalog:item-1@2",
+        "catalog:item-2@2"
+      ],
+      "retained": 0,
+      "rerun": 3,
+      "removed": [
+        119
+      ],
+      "final_order": 116
+    },
+    "valid reuse": {
+      "run_id": "843ea54927dd4668bd05e75cd272cb6d",
+      "task_id": "purchase-29108-000",
+      "fault": "timeout",
+      "stage": "planner",
+      "changed": null,
+      "recorded": [
+        "task:purchase-29108-000@1",
+        "catalog:item-0@2",
+        "catalog:item-1@2",
+        "catalog:item-2@2"
+      ],
+      "current": [
+        "task:purchase-29108-000@1",
+        "catalog:item-0@2",
+        "catalog:item-1@2",
+        "catalog:item-2@2"
+      ],
+      "retained": 1,
+      "rerun": 2,
+      "removed": [],
+      "final_order": 112
+    }
+  }
+}

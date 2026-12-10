@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 400" width="720" height="400" role="img" aria-label="Task success on fault runs">
+<style>
+.viz{--surface:#ffffff;--text-1:#191919;--text-2:#666666;--grid:#e6e6e6;--static:#257de0;--dynamic:#f47230;}
+@media (prefers-color-scheme: dark){.viz{--surface:#191919;--text-1:#efefef;--text-2:#9c9c9c;--grid:#333333;--static:#338ced;--dynamic:#e76624;}}
+text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}
+.t{font-size:16px;font-weight:600;fill:var(--text-1)}
+.s,.ax{font-size:12px;fill:var(--text-2)}
+.v{font-size:11px;fill:var(--text-1)}
+.lg{font-size:12px;fill:var(--text-1)}
+.hit:hover+.bar{opacity:.8}
+</style>
+<g class="viz">
+<rect width="720" height="400" fill="var(--surface)"/>
+<text class="t" x="64" y="28">Task success on fault runs</text>
+<text class="s" x="64" y="48">Share of 144 fault runs per method that finished correctly · whiskers: Wilson 95% CI</text>
+<rect x="64" y="62" width="12" height="12" rx="2" fill="var(--static)"/>
+<text class="lg" x="82" y="72">Static catalog</text>
+<rect x="218" y="62" width="12" height="12" rx="2" fill="var(--dynamic)"/>
+<text class="lg" x="236" y="72">Shared-catalog change</text>
+<line x1="64" x2="696" y1="344.0" y2="344.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="348.0" text-anchor="end">0%</text>
+<line x1="64" x2="696" y1="281.0" y2="281.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="285.0" text-anchor="end">25%</text>
+<line x1="64" x2="696" y1="218.0" y2="218.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="222.0" text-anchor="end">50%</text>
+<line x1="64" x2="696" y1="155.0" y2="155.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="159.0" text-anchor="end">75%</text>
+<line x1="64" x2="696" y1="92.0" y2="92.0" stroke="var(--grid)" stroke-width="1"/>
+<text class="ax" x="56" y="96.0" text-anchor="end">100%</text>
+<text class="ax" x="143.0" y="366" text-anchor="middle">none</text>
+<rect class="hit" x="95.6" y="92" width="46.4" height="252" fill="transparent"><title>Static catalog · none: 39% (95% CI 31%–47%)</title></rect>
+<path class="bar" d="M95.6,344.0 V250.0 Q95.6,246.0 99.6,246.0 H138.0 Q142.0,246.0 142.0,250.0 V344.0 Z" fill="var(--static)"><title>Static catalog · none: 39% (95% CI 31%–47%)</title></path>
+<path d="M118.8,265.1 V225.5 M113.8,265.1 H123.8 M113.8,225.5 H123.8" stroke="var(--text-1)" stroke-width="1.5" fill="none"/>
+<text class="v" x="118.8" y="219.5" text-anchor="middle">39%</text>
+<rect class="hit" x="144.0" y="92" width="46.4" height="252" fill="transparent"><title>Shared-catalog change · none: 33% (95% CI 26%–41%)</title></rect>
+<path class="bar" d="M144.0,344.0 V264.0 Q144.0,260.0 148.0,260.0 H186.4 Q190.4,260.0 190.4,264.0 V344.0 Z" fill="var(--dynamic)"><title>Shared-catalog change · none: 33% (95% CI 26%–41%)</title></path>
+<path d="M167.2,278.1 V239.7 M162.2,278.1 H172.2 M162.2,239.7 H172.2" stroke="var(--text-1)" stroke-width="1.5" fill="none"/>
+<text class="v" x="167.2" y="233.7" text-anchor="middle">33%</text>
+<text class="ax" x="301.0" y="366" text-anchor="middle">full_restart</text>
+<rect class="hit" x="253.6" y="92" width="46.4" height="252" fill="transparent"><title>Static catalog · full_restart: 100% (95% CI 97%–100%)</title></rect>
+<path class="bar" d="M253.6,344.0 V96.0 Q253.6,92.0 257.6,92.0 H296.0 Q300.0,92.0 300.0,96.0 V344.0 Z" fill="var(--static)"><title>Static catalog · full_restart: 100% (95% CI 97%–100%)</title></path>
+<path d="M276.8,98.5 V92.0 M271.8,98.5 H281.8 M271.8,92.0 H281.8" stroke="var(--text-1)" stroke-width="1.5" fill="none"/>
+<text class="v" x="276.8" y="86.0" text-anchor="middle">100%</text>
+<rect class="hit" x="302.0" y="92" width="46.4" height="252" fill="transparent"><title>Shared-catalog change · full_restart: 100% (95% CI 97%–100%)</title></rect>
+<path class="bar" d="M302.0,344.0 V96.0 Q302.0,92.0 306.0,92.0 H344.4 Q348.4,92.0 348.4,96.0 V344.0 Z" fill="var(--dynamic)"><title>Shared-catalog change · full_restart: 100% (95% CI 97%–100%)</title></path>
+<path d="M325.2,98.5 V92.0 M320.2,98.5 H330.2 M320.2,92.0 H330.2" stroke="var(--text-1)" stroke-width="1.5" fill="none"/>
+<text class="v" x="325.2" y="86.0" text-anchor="middle">100%</text>
+<text class="ax" x="459.0" y="366" text-anchor="middle">always_verify</text>
+<rect class="hit" x="411.6" y="92" width="46.4" height="252" fill="transparent"><title>Static catalog · always_verify: 100% (95% CI 97%–100%)</title></rect>
+<path class="bar" d="M411.6,344.0 V96.0 Q411.6,92.0 415.6,92.0 H454.0 Q458.0,92.0 458.0,96.0 V344.0 Z" fill="var(--static)"><title>Static catalog · always_verify: 100% (95% CI 97%–100%)</title></path>
+<path d="M434.8,98.5 V92.0 M429.8,98.5 H439.8 M429.8,92.0 H439.8" stroke="var(--text-1)" stroke-width="1.5" fill="none"/>
+<text class="v" x="434.8" y="86.0" text-anchor="middle">100%</text>
+<rect class="hit" x="460.0" y="92" width="46.4" height="252" fill="transparent"><title>Shared-catalog change · always_verify: 67% (95% CI 59%–74%)</title></rect>
+<path class="bar" d="M460.0,344.0 V180.0 Q460.0,176.0 464.0,176.0 H502.4 Q506.4,176.0 506.4,180.0 V344.0 Z" fill="var(--dynamic)"><title>Shared-catalog change · always_verify: 67% (95% CI 59%–74%)</title></path>
+<path d="M483.2,196.3 V157.9 M478.2,196.3 H488.2 M478.2,157.9 H488.2" stroke="var(--text-1)" stroke-width="1.5" fill="none"/>
+<text class="v" x="483.2" y="151.9" text-anchor="middle">67%</text>
+<text class="ax" x="617.0" y="366" text-anchor="middle">selective_recovery</text>
+<rect class="hit" x="569.6" y="92" width="46.4" height="252" fill="transparent"><title>Static catalog · selective_recovery: 100% (95% CI 97%–100%)</title></rect>
+<path class="bar" d="M569.6,344.0 V96.0 Q569.6,92.0 573.6,92.0 H612.0 Q616.0,92.0 616.0,96.0 V344.0 Z" fill="var(--static)"><title>Static catalog · selective_recovery: 100% (95% CI 97%–100%)</title></path>
+<path d="M592.8,98.5 V92.0 M587.8,98.5 H597.8 M587.8,92.0 H597.8" stroke="var(--text-1)" stroke-width="1.5" fill="none"/>
+<text class="v" x="592.8" y="86.0" text-anchor="middle">100%</text>
+<rect class="hit" x="618.0" y="92" width="46.4" height="252" fill="transparent"><title>Shared-catalog change · selective_recovery: 100% (95% CI 97%–100%)</title></rect>
+<path class="bar" d="M618.0,344.0 V96.0 Q618.0,92.0 622.0,92.0 H660.4 Q664.4,92.0 664.4,96.0 V344.0 Z" fill="var(--dynamic)"><title>Shared-catalog change · selective_recovery: 100% (95% CI 97%–100%)</title></path>
+<path d="M641.2,98.5 V92.0 M636.2,98.5 H646.2 M636.2,92.0 H646.2" stroke="var(--text-1)" stroke-width="1.5" fill="none"/>
+<text class="v" x="641.2" y="86.0" text-anchor="middle">100%</text>
+<line x1="64" x2="696" y1="344.0" y2="344.0" stroke="var(--text-2)" stroke-width="1"/>
+</g></svg>
