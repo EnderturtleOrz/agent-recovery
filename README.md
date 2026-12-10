@@ -1,40 +1,54 @@
 # Failure Propagation and Recovery in Multi-Agent Systems
 
-## Phase 2 实验：快速运行
+## Phase 2 experiments
 
-在项目根目录使用 Python 3.12，先安装环境；真实模型实验还需按 `.env.example` 配置 `.env` 中的 `OPENAI_BASE_URL`、`OPENAI_API_KEY` 和 `TRITONAI_MODEL`。
+From the repository root, set up the environment with Python 3.12. For live model runs,
+use `.env.example` to configure `OPENAI_BASE_URL`, `OPENAI_API_KEY`, and `TRITONAI_MODEL` in `.env`.
 
 ```bash
 uv sync --locked --all-extras --python 3.12
 
-# 离线检查：6 个任务，模拟模型，不调用 API
+# Offline check on six tasks using the fake backend, with no API calls
 uv run --no-sync mas-recovery suite --backend fake --methods none full_restart always_verify selective_recovery --shared-catalog-change
 
-# 真实模型：24 个评估任务，比较四种方法与共享目录变化场景
+# Live evaluation on 24 tasks comparing four methods with shared catalog changes
 uv run --no-sync mas-recovery suite --backend tritonai --tasks data/tasks/purchase-eval-v5.json --methods none full_restart always_verify selective_recovery --shared-catalog-change
 ```
 
-如需沿用 Phase 1 的工作流间限速、HTTP 配额错误停止和源码归档，可使用同一实验矩阵的入口：
+Use the Phase 2 driver to run the same experiment matrix with Phase 1 pacing between
+workflows, stop conditions for provider quota errors, and source archiving.
 
 ```bash
 uv run --no-sync python scripts/run_phase2.py
 ```
 
-该入口默认使用 TritonAI、24 个评估任务、四种方法，并开启共享目录变化。可用 `--backend fake` 做离线复核，或用 `--no-shared-catalog-change` 跑静态目录对照。每次启动都会创建独立 suite。
+The driver defaults to TritonAI, 24 evaluation tasks, all four methods, and shared catalog
+changes. Use `--backend fake` for an offline check or `--no-shared-catalog-change` for the
+static-catalog control. Each invocation creates a separate suite.
 
-需要无共享目录变化的对照时，去掉 `--shared-catalog-change`，再运行一次。每个命令会创建新结果目录；真实模型命令每次安排 624 次工作流运行（模型调用次数可能更多），会消耗 API 配额。`fake` 结果仅用于检查程序，不能代表真实模型表现。
+To run the static-catalog control with the direct suite command, omit
+`--shared-catalog-change`. Each live model suite schedules 624 workflows and consumes
+API quota. A workflow can make multiple model calls. Results from the fake backend
+validate the harness. Use live model runs to measure model performance.
 
-命令结束后查看终端打印的 `results/suite-.../` 路径。先检查 `suite-manifest.json` 的 `status`、`runs` 和 `planned_runs`；`completed` 表示调度完成，仍需查看单次失败。写报告主要使用以下文件：
+After the command finishes, open the printed `results/suite-.../` path. Check `status`,
+`runs`, and `planned_runs` in `suite-manifest.json`. A suite marked `completed` can contain
+failed workflows, so review the per-run results. Use these files when writing the report.
 
-| 结果文件 | 包含的数据 |
+| Result files | Contents |
 | --- | --- |
-| `summary.csv` / `summary.json` | 按故障、阶段和方法汇总的成功率、重算和保留数量、复用检查、平均调用数、token、延迟与操作统计 |
-| `results.jsonl` | 每次运行的正确性、复用检查、状态变化、操作、耗时和 token 明细；失败运行也保留 |
-| `suite-manifest.json` / `dataset.json` | 方法、故障、预算、执行状态和任务数据 |
-| `overhead.json` | 启用 `--overhead` 时的磁盘 trace 持久化对照；不是完整依赖追踪开销 |
-| `artifacts/suite-.../runs/` | 原始 trace、模型请求和响应，用于检查具体案例 |
+| `summary.csv` / `summary.json` | Success rates, recomputation and retention counts, reuse checks, average calls, token usage, latency, and action metrics grouped by fault, stage, and method |
+| `results.jsonl` | Per-run correctness, reuse checks, state changes, actions, elapsed time, and token usage, including failed runs |
+| `suite-manifest.json` / `dataset.json` | Methods, faults, budgets, run status, and task data |
+| `overhead.json` | Paired disk-trace persistence measurements when `--overhead` is enabled. These cover only the disk persistence portion of dependency tracking. |
+| `artifacts/suite-.../runs/` | Raw traces, model requests, and responses for inspecting individual cases |
 
-报告中注明：故障位置由实验框架提供；always verify 和选择性复用检查使用可读取真值的程序验证器；目前订单是可撤销的模拟操作。共享状态事件只在初始执行期间首次产生 Planner 输出后触发；如果初始执行没有产生输出，恢复期间也不会补触发。请按记录如实报告。更多字段见 [Phase 2 说明](docs/phase2-reuse-validation.md)。
+In the report, state that the harness supplies the fault location, that always verify and
+selective reuse checks use a programmatic verifier with access to ground truth, and that
+orders are simulated and reversible. The shared-state event fires only after the first
+planner output during initial execution. If that execution produces no planner output,
+recovery does not trigger the event. See the [Phase 2 reuse validation notes](docs/phase2-reuse-validation.md)
+for more details.
 
 CSE 291A · Option 5 · LangGraph + UCSD TritonAI
 
