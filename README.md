@@ -33,7 +33,7 @@ validate the harness. Use live model runs to measure model performance.
 
 After the command finishes, open the printed `results/suite-.../` path. Check `status`,
 `runs`, and `planned_runs` in `suite-manifest.json`. A suite marked `completed` can contain
-failed workflows, so review the per-run results. Use these files when writing the report.
+failed workflows, so review the per-run results.
 
 | Result files | Contents |
 | --- | --- |
@@ -42,20 +42,6 @@ failed workflows, so review the per-run results. Use these files when writing th
 | `suite-manifest.json` / `dataset.json` | Methods, faults, budgets, run status, and task data |
 | `overhead.json` | Paired disk-trace persistence measurements when `--overhead` is enabled. These cover only the disk persistence portion of dependency tracking. |
 | `artifacts/suite-.../runs/` | Raw traces, model requests, and responses for inspecting individual cases |
-
-In the report, state that the harness supplies the fault location, that always verify and
-selective reuse checks use a programmatic verifier with access to ground truth, and that
-orders are simulated and reversible. The shared-state event fires only after the first
-planner output during initial execution. If that execution produces no planner output,
-recovery does not trigger the event. See the [Phase 2 reuse validation notes](docs/phase2-reuse-validation.md)
-for more details.
-
-CSE 291A · Option 5 · LangGraph + UCSD TritonAI
-
-Phase 1 experiment harness: a three-stage procurement workflow, controlled faults,
-explicit provenance, full restart, privileged always-verify comparison, and paired metrics.
-The original scalar example remains available. **Offline fixture results validate the
-harness; they are not measurements of real LLM robustness.**
 
 ## Quick start
 
